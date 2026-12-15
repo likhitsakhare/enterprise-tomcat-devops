@@ -1,0 +1,45 @@
+# Build artifacts
+target/
+*.war
+*.jar
+*.class
+
+# Logs
+*.log
+logs/
+
+# Credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+secrets/
+credentials/
+employee.xml
+*.kubeconfig
+service-account*.json
+
+# Database backups
+*.sql
+*.sql.gz
+*.dump
+backups/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.example.tfvars
+*.tfplan
+crash.log
+
+# IDE and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
