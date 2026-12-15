@@ -1,50 +1,87 @@
 # Enterprise Tomcat DevOps Project
 
-A production-style Java application deployment on Google Cloud Platform, demonstrating infrastructure automation, CI/CD, application reliability, container orchestration and observability.
+## Overview
+
+An end-to-end, production-style Java application infrastructure on Google Cloud Platform (GCP), designed around infrastructure automation, high availability, secure CI/CD, container orchestration and observability.
+
+The project demonstrates the application lifecycle from source code and artifact generation to infrastructure provisioning, deployment, monitoring, scaling and disaster recovery.
 
 ## Application
 
-Employee Management System built using Java, Apache Tomcat, JSP and MySQL, supporting CRUD operations, JNDI connection pooling, liveness and readiness probes.
+An Employee Management System developed using Java, JSP, Apache Tomcat and MySQL.
 
-## Implementation Status
+### Application Features
 
-| Component | Status |
+- Employee CRUD operations
+- Persistent MySQL database
+- JNDI-based JDBC connection pooling
+- Liveness and readiness health checks
+- Nginx reverse proxy
+- Maven-based WAR packaging
+
+## Technology Stack
+
+The project architecture uses the following technology stack, including components being integrated during development.
+
+| Category | Technologies |
 |---|---|
-| Linux and Tomcat configuration | Completed |
-| MySQL and JDBC integration | Completed |
-| Nginx reverse proxy | Completed |
-| WAR deployment | Completed |
-| Backup and recovery baseline | Completed |
-| GitHub Actions CI | In progress |
-| Terraform infrastructure | Planned |
-| GCP load balancing and MIG | Planned |
-| Automated CI/CD deployment | Planned |
-| Prometheus and Grafana | Planned |
-| Docker and Kubernetes | Planned |
-| Helm and Argo CD | Planned |
-| Security and disaster recovery validation | Planned |
+| Cloud Platform | Google Cloud Platform |
+| Operating System | Ubuntu 22.04 LTS |
+| Application Server | Apache Tomcat 10.1, OpenJDK 17 |
+| Reverse Proxy | Nginx |
+| Database | MySQL, Cloud SQL |
+| Infrastructure as Code | Terraform |
+| Automation | Bash Scripting |
+| Version Control | Git, GitHub |
+| Build Management | Maven |
+| CI/CD | GitHub Actions |
+| Artifact Management | Artifact Registry |
+| High Availability | Managed Instance Groups, Application Load Balancer |
+| Containerization | Docker |
+| Container Orchestration | Kubernetes |
+| GitOps | Helm, Argo CD |
+| Observability | Prometheus, Grafana, Alertmanager |
+| Logging | Google Cloud Logging |
+| Security | IAM, IAP, Secret Manager, TLS |
 
-## Incident Simulations
+## Architecture
 
-- INC-001: Tomcat service outage — HTTP 502 Bad Gateway.
-- INC-002: Corrupted WAR artifact — HTTP 404 Not Found.
+The architecture is designed to support two deployment models:
 
-Each incident demonstrates structured troubleshooting, log analysis, root cause identification, recovery and preventive measures.
+### VM-Based Deployment
 
-## Project Objectives
+- Compute Engine instances running Apache Tomcat and Nginx
+- Managed Instance Groups for autoscaling and autohealing
+- Application Load Balancer with health-based traffic distribution
+- Shared MySQL database with private connectivity
 
-- Infrastructure as Code using Terraform
-- Highly available application architecture
-- Secure and automated CI/CD pipelines
-- Containerization and Kubernetes orchestration
-- Monitoring, alerting and centralized logging
-- Release management and rollback
-- Backup, disaster recovery and incident management
+### Container-Based Deployment
 
-## Environment
+- Dockerized Tomcat application
+- Kubernetes Deployments, Services and Ingress
+- Liveness and readiness probes
+- Horizontal Pod Autoscaling
+- Helm-based deployment configuration and Argo CD GitOps
 
-This is a production-style engineering lab using simulated workloads and dummy application data.
+## CI/CD Pipeline
+
+The GitHub Actions pipeline automates Java application builds, WAR artifact validation, SHA-256 checksum generation and artifact uploading.
+
+The deployment architecture incorporates versioned artifacts, security validation, rolling deployments, health checks and rollback mechanisms.
+
+## Engineering Principles
+
+- Infrastructure as Code
+- Immutable and versioned artifacts
+- Least-privilege access
+- Automated and repeatable deployments
+- High availability and fault tolerance
+- Application and infrastructure observability
+- Backup and disaster recovery
+- Cloud cost optimization
 
 ## Author
 
-Likhit Sakhare
+**Likhit Sakhare**
+
+Cloud & DevOps Engineer
