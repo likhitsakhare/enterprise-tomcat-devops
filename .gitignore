@@ -43,3 +43,4 @@ crash.log
 *.iml
 .DS_Store
 Thumbs.db
+!database/schema.sql
