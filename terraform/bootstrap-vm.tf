@@ -22,10 +22,13 @@ resource "google_compute_instance" "bootstrap" {
     scopes = ["cloud-platform"]
   }
 
-  metadata = {
-    enable-oslogin         = "TRUE"
-    block-project-ssh-keys = "TRUE"
-  }
+  metadata = merge(
+    local.tomcat_metadata,
+    {
+      enable-oslogin         = "TRUE"
+      block-project-ssh-keys = "TRUE"
+    }
+  )
 
   shielded_instance_config {
     enable_secure_boot          = true
