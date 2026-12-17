@@ -1,7 +1,9 @@
 resource "google_compute_region_instance_group_manager" "tomcat" {
-  name               = "tomcat-prod-mig"
-  base_instance_name = "tomcat-prod"
-  region             = var.region
+  name                      = "tomcat-prod-mig"
+  base_instance_name        = "tomcat-prod"
+  region                    = var.region
+  wait_for_instances        = true
+  wait_for_instances_status = "UPDATED"
 
   distribution_policy_zones = [
     "${var.region}-a",

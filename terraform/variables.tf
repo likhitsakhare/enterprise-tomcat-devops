@@ -30,6 +30,7 @@ variable "environment" {
 variable "allowed_client_cidr" {
   description = "Authorized client public IPv4 CIDR"
   type        = string
+  sensitive   = true
 
   validation {
     condition = (

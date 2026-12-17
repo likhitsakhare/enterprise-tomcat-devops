@@ -1,0 +1,145 @@
+
+name: Production Deployment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: tomcat-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy Application Release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      TF_VAR_project_id: ${{ vars.GCP_PROJECT_ID }}
+      TF_VAR_region: ${{ vars.GCP_REGION }}
+      TF_VAR_allowed_client_cidr: ${{ secrets.LAB_ALLOWED_CLIENT_CIDR }}
+      TF_VAR_enable_cloud_armor: "false"
+      TF_VAR_enable_public_frontend: "true"
+
+    steps:
+      - name: Checkout infrastructure code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: '1.17.3'
+          terraform_wrapper: false
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_CD_SA }}
+
+      - name: Configure Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Verify release artifact
+        run: |
+          VERSION=$(sed -nE \
+            's/^[[:space:]]*application_version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' \
+            terraform/bootstrap-config.tf)
+
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
+          mkdir -p "$RUNNER_TEMP/release"
+
+          for FILE in employee.war employee.war.sha256; do
+            gcloud artifacts generic download \
+              --location="${{ vars.GCP_REGION }}" \
+              --repository=tomcat-war-repo \
+              --package=employee-app \
+              --version="$VERSION" \
+              --name="$FILE" \
+              --destination="$RUNNER_TEMP/release"
+          done
+
+          cd "$RUNNER_TEMP/release"
+          sha256sum -c employee.war.sha256
+          unzip -t employee.war
+
+      - name: Initialize Terraform
+        working-directory: terraform
+        run: |
+          terraform init \
+            -backend-config="bucket=${{ vars.GCP_PROJECT_ID }}-tomcat-tfstate"
+
+      - name: Validate Terraform
+        working-directory: terraform
+        run: terraform validate
+
+      - name: Generate deployment plan
+        working-directory: terraform
+        run: |
+          terraform plan \
+            -parallelism=3 \
+            -lock-timeout=120s \
+            -out="$RUNNER_TEMP/deployment.tfplan"
+
+      - name: Validate permitted infrastructure changes
+        working-directory: terraform
+        run: |
+          terraform show -json "$RUNNER_TEMP/deployment.tfplan" \
+            | jq -e '
+              all(.resource_changes[]?;
+                .change.actions == ["no-op"] or
+                .change.actions == ["read"] or
+                (
+                  .address == "google_compute_instance_template.tomcat"
+                  and .change.actions == ["create","delete"]
+                ) or
+                (
+                  .address == "google_compute_region_instance_group_manager.tomcat"
+                  and .change.actions == ["update"]
+                ) or
+                (
+                  .address == "google_compute_instance.bootstrap"
+                  and .change.actions == ["update"]
+                )
+              )'
+
+      - name: Deploy application
+        working-directory: terraform
+        run: |
+          terraform apply \
+            -parallelism=3 \
+            -input=false \
+            "$RUNNER_TEMP/deployment.tfplan"
+
+      - name: Verify backend health
+        run: |
+          for attempt in $(seq 1 30); do
+            if gcloud compute backend-services get-health \
+              tomcat-backend-service --global --format=json \
+              | jq -e '
+                [.. | objects | .healthState? |
+                select(. != null)] |
+                length >= 2 and all(.[]; . == "HEALTHY")
+              '; then
+
+              echo "All production backends are healthy."
+              exit 0
+            fi
+
+            sleep 10
+          done
+
+          echo "Production health verification failed."
+          exit 1
+

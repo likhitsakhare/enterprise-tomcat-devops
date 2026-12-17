@@ -56,3 +56,53 @@ jobs:
             target/employee.war.sha256
           retention-days: 14
           if-no-files-found: error
+  publish:
+    name: Publish Release to Artifact Registry
+    needs: build
+
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Download validated WAR
+        uses: actions/download-artifact@v7
+        with:
+          name: employee-war
+          path: release
+
+      - name: Verify artifact integrity
+        working-directory: release
+        run: |
+          sha256sum -c employee.war.sha256
+          unzip -t employee.war
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_CI_SA }}
+
+      - name: Configure Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Publish versioned WAR
+        run: |
+          gcloud artifacts generic upload \
+            --location="${{ vars.GCP_REGION }}" \
+            --repository=tomcat-war-repo \
+            --package=employee-app \
+            --version="$GITHUB_REF_NAME" \
+            --source-directory=release
+
