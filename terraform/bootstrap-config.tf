@@ -1,5 +1,5 @@
 locals {
-  application_version = "v1.0.0"
+  application_version = "v1.0.1"
 
   tomcat_metadata = {
     startup-script = file("${path.module}/../scripts/bootstrap.sh")
