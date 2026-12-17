@@ -44,3 +44,15 @@ output "docker_repository_url" {
 output "database_secret_id" {
   value = google_secret_manager_secret.database_password.secret_id
 }
+
+output "production_mig" {
+  value = google_compute_region_instance_group_manager.tomcat.name
+}
+
+output "load_balancer_ip" {
+  value = google_compute_global_address.load_balancer.address
+}
+
+output "application_url" {
+  value = "http://${google_compute_global_address.load_balancer.address}/employee/"
+}

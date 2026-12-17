@@ -26,3 +26,28 @@ variable "environment" {
   type        = string
   default     = "prod"
 }
+
+variable "allowed_client_cidr" {
+  description = "Authorized client public IPv4 CIDR"
+  type        = string
+
+  validation {
+    condition = (
+      can(cidrnetmask(var.allowed_client_cidr)) &&
+      endswith(var.allowed_client_cidr, "/32")
+    )
+    error_message = "Provide a single public IPv4 address with /32."
+  }
+}
+
+variable "enable_cloud_armor" {
+  description = "Enable Cloud Armor when quota permits"
+  type        = bool
+  default     = false
+}
+
+variable "enable_public_frontend" {
+  description = "Enable public load balancer frontend"
+  type        = bool
+  default     = false
+}

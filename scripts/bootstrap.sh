@@ -28,6 +28,7 @@ metadata() {
         "http://metadata.google.internal/computeMetadata/v1/$1"
 }
 
+ALLOWED_IP=$(metadata instance/attributes/allowed-client-ip)
 PROJECT_ID=$(metadata project/project-id)
 REGION=$(metadata instance/attributes/app-region)
 DB_HOST=$(metadata instance/attributes/db-host)
@@ -271,7 +272,12 @@ PrivateTmp=true
 WantedBy=multi-user.target
 EOF
 
-# 13. Configure Nginx reverse proxy
+# 13. Configure Nginx reverse proxy and access control
+
+printf 'if ($http_x_lab_client_ip != "%s") { return 403; }\n' \
+    "$ALLOWED_IP" \
+    > /etc/nginx/snippets/tomcat-access.conf
+
 cat > /etc/nginx/sites-available/employee <<'EOF'
 server {
     listen 80 default_server;
@@ -283,15 +289,27 @@ server {
     error_log /var/log/nginx/employee_error.log;
 
     location = / {
+        include snippets/tomcat-access.conf;
         return 302 /employee/;
     }
 
+    # Health checks do not require the custom header
+    location = /employee/health/live {
+        proxy_pass http://127.0.0.1:8080/employee/health/live;
+    }
+
+    location = /employee/health/ready {
+        proxy_pass http://127.0.0.1:8080/employee/health/ready;
+    }
+
     location /employee/ {
+        include snippets/tomcat-access.conf;
+
         proxy_pass http://127.0.0.1:8080;
 
         proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $http_x_lab_client_ip;
+        proxy_set_header X-Forwarded-For $http_x_lab_client_ip;
         proxy_set_header X-Forwarded-Proto $scheme;
 
         proxy_connect_timeout 5s;
