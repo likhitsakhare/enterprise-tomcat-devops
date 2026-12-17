@@ -92,8 +92,10 @@ jobs:
             -lock-timeout=120s \
             -out="$RUNNER_TEMP/deployment.tfplan"
 
+      
       - name: Validate permitted infrastructure changes
         working-directory: terraform
+        shell: bash
         run: |
           terraform show -json "$RUNNER_TEMP/deployment.tfplan" \
             | jq -e '
@@ -102,7 +104,13 @@ jobs:
                 .change.actions == ["read"] or
                 (
                   .address == "google_compute_instance_template.tomcat"
-                  and .change.actions == ["create","delete"]
+                  and (
+                    .change.actions == ["create","delete"] or
+                    (
+                      .change.actions == ["delete"]
+                      and .deposed != null
+                    )
+                  )
                 ) or
                 (
                   .address == "google_compute_region_instance_group_manager.tomcat"
