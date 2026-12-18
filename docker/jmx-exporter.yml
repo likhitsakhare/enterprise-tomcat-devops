@@ -1,0 +1,10 @@
+lowercaseOutputName: true
+lowercaseOutputLabelNames: true
+
+includeObjectNames:
+  - "Catalina:type=GlobalRequestProcessor,*"
+  - "Catalina:type=ThreadPool,*"
+  - "Catalina:type=Manager,*"
+
+rules:
+  - pattern: ".*"

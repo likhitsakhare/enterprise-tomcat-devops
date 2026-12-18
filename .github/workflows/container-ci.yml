@@ -1,0 +1,80 @@
+name: Container CI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'pom.xml'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'docker/**'
+      - 'scripts/build-container.sh'
+      - 'scripts/bootstrap.sh'
+      - '.github/workflows/container-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  build-and-publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Build versioned image
+        id: build
+        run: |
+          REGISTRY="asia-south1-docker.pkg.dev/tomcat-project-516306/tomcat-docker-repo"
+
+          TAG="sha-${GITHUB_SHA:0:12}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          IMAGE="$REGISTRY/employee:$TAG"
+
+          bash scripts/build-container.sh "$IMAGE"
+
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Verify non-root runtime
+        env:
+          IMAGE: ${{ steps.build.outputs.image }}
+        run: |
+          test "$(docker run --rm --entrypoint id "$IMAGE" -u)" = "10001"
+
+      - name: Scan container image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ steps.build.outputs.image }}
+          format: 'table'
+          severity: 'HIGH,CRITICAL'
+          exit-code: '0'
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: tomcat-project-516306
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_CI_SA }}
+
+      - name: Setup Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Configure Docker authentication
+        run: |
+          gcloud auth configure-docker \
+            asia-south1-docker.pkg.dev --quiet
+
+      - name: Push image to Artifact Registry
+        env:
+          IMAGE: ${{ steps.build.outputs.image }}
+        run: |
+          docker push "$IMAGE"
+
+          echo "## Published container image" >> "$GITHUB_STEP_SUMMARY"
+          echo "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
