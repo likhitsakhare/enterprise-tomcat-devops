@@ -256,7 +256,7 @@ Group=tomcat
 Environment="JAVA_HOME=${JAVA_HOME}"
 Environment="CATALINA_HOME=${TOMCAT_HOME}"
 Environment="CATALINA_BASE=${TOMCAT_HOME}"
-Environment="CATALINA_OPTS=-Xms512m -Xmx1024m -XX:+UseG1GC"
+Environment="CATALINA_OPTS=-Xms512m -Xmx1024m -XX:+UseG1GC -javaagent:/opt/tomcat/monitoring/jmx-exporter.jar=9404:/opt/tomcat/monitoring/jmx-exporter.yml"
 
 ExecStart=${TOMCAT_HOME}/bin/catalina.sh run
 
@@ -338,6 +338,60 @@ find "$TOMCAT_HOME/conf" -type d \
 
 find "$TOMCAT_HOME/conf" -type f \
     -exec chmod 640 {} +
+
+# Install and configure Node Exporter
+apt-get -o DPkg::Lock::Timeout=120 install -y \
+    prometheus-node-exporter
+
+systemctl enable --now prometheus-node-exporter
+
+# Install JMX Exporter
+JMX_VERSION="1.7.0"
+JMX_JAR="jmx_prometheus_javaagent-${JMX_VERSION}.jar"
+JMX_URL="https://github.com/prometheus/jmx_exporter/releases/download/${JMX_VERSION}"
+
+install -d -o root -g tomcat -m 750 \
+    "$TOMCAT_HOME/monitoring"
+
+curl -fSL --retry 5 \
+    "$JMX_URL/$JMX_JAR" \
+    -o "$TMP_DIR/$JMX_JAR"
+
+curl -fSL --retry 5 \
+    "$JMX_URL/$JMX_JAR.sha256" \
+    -o "$TMP_DIR/$JMX_JAR.sha256"
+
+# Verify download integrity
+JMX_HASH=$(grep -oE '[0-9a-fA-F]{64}' \
+    "$TMP_DIR/$JMX_JAR.sha256" | head -n1)
+
+printf '%s  %s\n' "$JMX_HASH" "$TMP_DIR/$JMX_JAR" \
+    | sha256sum -c -
+
+install -o root -g tomcat -m 640 \
+    "$TMP_DIR/$JMX_JAR" \
+    "$TOMCAT_HOME/monitoring/jmx-exporter.jar"
+
+# Configure metrics collection
+cat > "$TOMCAT_HOME/monitoring/jmx-exporter.yml" <<'EOF'
+lowercaseOutputName: true
+lowercaseOutputLabelNames: true
+
+includeObjectNames:
+  - "java.lang:*"
+  - "Catalina:type=ThreadPool,*"
+  - "Catalina:type=GlobalRequestProcessor,*"
+  - "Catalina:type=Manager,*"
+
+rules:
+  - pattern: ".*"
+EOF
+
+chown root:tomcat \
+    "$TOMCAT_HOME/monitoring/jmx-exporter.yml"
+
+chmod 640 \
+    "$TOMCAT_HOME/monitoring/jmx-exporter.yml"
 
 # 14. Start services
 systemctl daemon-reload
