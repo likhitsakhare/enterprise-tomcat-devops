@@ -1,0 +1,75 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['127.0.0.1:9093']
+
+rule_files:
+  - /etc/prometheus/alert-rules.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ['127.0.0.1:9090']
+
+  - job_name: node
+    gce_sd_configs:
+      - project: tomcat-project-516306
+        zone: asia-south1-a
+        port: 9100
+        refresh_interval: 30s
+      - project: tomcat-project-516306
+        zone: asia-south1-b
+        port: 9100
+        refresh_interval: 30s
+    relabel_configs:
+      - source_labels: [__meta_gce_instance_name]
+        regex: 'tomcat-prod-.*'
+        action: keep
+      - source_labels: [__meta_gce_instance_name]
+        target_label: instance
+
+  - job_name: tomcat-jmx
+    gce_sd_configs:
+      - project: tomcat-project-516306
+        zone: asia-south1-a
+        port: 9404
+        refresh_interval: 30s
+      - project: tomcat-project-516306
+        zone: asia-south1-b
+        port: 9404
+        refresh_interval: 30s
+    relabel_configs:
+      - source_labels: [__meta_gce_instance_name]
+        regex: 'tomcat-prod-.*'
+        action: keep
+      - source_labels: [__meta_gce_instance_name]
+        target_label: instance
+
+  - job_name: tomcat-ready
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    gce_sd_configs:
+      - project: tomcat-project-516306
+        zone: asia-south1-a
+        port: 80
+        refresh_interval: 30s
+      - project: tomcat-project-516306
+        zone: asia-south1-b
+        port: 80
+        refresh_interval: 30s
+    relabel_configs:
+      - source_labels: [__meta_gce_instance_name]
+        regex: 'tomcat-prod-.*'
+        action: keep
+      - source_labels: [__address__]
+        target_label: __param_target
+        replacement: 'http://${1}/employee/health/ready'
+      - source_labels: [__meta_gce_instance_name]
+        target_label: instance
+      - target_label: __address__
+        replacement: '127.0.0.1:9115'

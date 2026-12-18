@@ -42,6 +42,8 @@ resource "google_compute_instance" "bootstrap" {
     purpose     = "bootstrap"
   }
 
+  allow_stopping_for_update = true
+
   depends_on = [
     google_compute_router_nat.production
   ]

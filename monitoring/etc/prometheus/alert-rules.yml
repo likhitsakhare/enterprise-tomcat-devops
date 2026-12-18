@@ -1,0 +1,76 @@
+groups:
+  - name: tomcat-production-alerts
+    rules:
+      - alert: NodeExporterDown
+        expr: up{job="node"} == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Node Exporter unavailable on {{ $labels.instance }}"
+
+      - alert: TomcatJMXExporterDown
+        expr: up{job="tomcat-jmx"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Tomcat JMX metrics unavailable on {{ $labels.instance }}"
+
+      - alert: ApplicationNotReady
+        expr: probe_success{job="tomcat-ready"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Application readiness check failed on {{ $labels.instance }}"
+
+      - alert: InsufficientHealthyInstances
+        expr: (sum(probe_success{job="tomcat-ready"}) or vector(0)) < 2
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Fewer than two healthy production application instances"
+
+      - alert: HighCPUUsage
+        expr: 100 * (1 - avg by(instance)(rate(node_cpu_seconds_total{job="node",mode="idle"}[5m]))) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU utilization on {{ $labels.instance }}"
+
+      - alert: HighMemoryUsage
+        expr: 100 * (1 - node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes{job="node"}) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory utilization on {{ $labels.instance }}"
+
+      - alert: HighDiskUsage
+        expr: 100 * (1 - node_filesystem_avail_bytes{job="node",mountpoint="/"} / node_filesystem_size_bytes{job="node",mountpoint="/"}) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Root filesystem usage exceeds 80% on {{ $labels.instance }}"
+
+  - name: tomcat-jvm-alerts
+    rules:
+      - alert: HighJVMHeapUsage
+        expr: 100 * jvm_memory_used_bytes{job="tomcat-jmx",area="heap"} / (jvm_memory_max_bytes{job="tomcat-jmx",area="heap"} > 0) > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "JVM heap utilization exceeds 85% on {{ $labels.instance }}"
+
+      - alert: JVMThreadDeadlock
+        expr: jvm_threads_deadlocked{job="tomcat-jmx"} > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "JVM thread deadlock detected on {{ $labels.instance }}"
