@@ -28,7 +28,10 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Build versioned image
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Prepare image metadata
         id: build
         run: |
           REGISTRY="asia-south1-docker.pkg.dev/tomcat-project-516306/tomcat-docker-repo"
@@ -37,9 +40,28 @@ jobs:
 
           IMAGE="$REGISTRY/employee:$TAG"
 
-          bash scripts/build-container.sh "$IMAGE"
+          MYSQL_VERSION=$(sed -nE 's/^MYSQL_VERSION="([^"]+)".*$/\1/p' scripts/bootstrap.sh)
+          TOMCAT_BASE=$(cat docker/tomcat-base.txt)
+
+          test -n "$MYSQL_VERSION"
+          test -n "$TOMCAT_BASE"
 
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "mysql_version=$MYSQL_VERSION" >> "$GITHUB_OUTPUT"
+          echo "tomcat_base=$TOMCAT_BASE" >> "$GITHUB_OUTPUT"
+
+      - name: Build versioned image with cache
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          push: false
+          tags: ${{ steps.build.outputs.image }}
+          build-args: |
+            MYSQL_VERSION=${{ steps.build.outputs.mysql_version }}
+            TOMCAT_BASE=${{ steps.build.outputs.tomcat_base }}
+          cache-from: type=gha,scope=employee-container
+          cache-to: type=gha,mode=max,scope=employee-container
 
       - name: Verify non-root runtime
         env:

@@ -5,3 +5,5 @@
 !src/**
 !docker/
 !docker/jmx-exporter.yml
+
+!docker/maven-retry.sh

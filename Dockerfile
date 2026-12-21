@@ -8,12 +8,15 @@ ARG MYSQL_VERSION
 WORKDIR /build
 
 COPY pom.xml .
-COPY src ./src
+COPY docker/maven-retry.sh /usr/local/bin/maven-retry.sh
 
+# Resolve dependencies before copying application source
 RUN test -n "$MYSQL_VERSION" && \
-    mvn -B -ntp clean verify
+    sh /usr/local/bin/maven-retry.sh \
+    org.apache.maven.plugins:maven-dependency-plugin:3.8.1:go-offline
 
-RUN mvn -B -ntp \
+# Download MySQL Connector/J
+RUN sh /usr/local/bin/maven-retry.sh \
     org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy \
     -Dartifact=com.mysql:mysql-connector-j:${MYSQL_VERSION} \
     -DoutputDirectory=/build/tomcat-lib
@@ -23,6 +26,7 @@ RUN if ! command -v curl >/dev/null; then \
       rm -rf /var/lib/apt/lists/*; \
     fi
 
+# Download and verify JMX exporter
 RUN mkdir -p /build/jmx && \
     cd /build/jmx && \
     FILE="jmx_prometheus_javaagent-1.7.0.jar" && \
@@ -30,6 +34,11 @@ RUN mkdir -p /build/jmx && \
     curl -fsSLO "$URL/$FILE" && \
     curl -fsSLO "$URL/$FILE.sha256" && \
     sha256sum -c "$FILE.sha256"
+
+# Compile and test application
+COPY src ./src
+
+RUN sh /usr/local/bin/maven-retry.sh clean verify
 
 # Stage 2: Runtime image
 FROM ${TOMCAT_BASE}
