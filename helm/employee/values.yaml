@@ -2,7 +2,7 @@ replicaCount: 2
 
 image:
   repository: asia-south1-docker.pkg.dev/tomcat-project-516306/tomcat-docker-repo/employee
-  tag: sha-72f70f515962-50282026948-2
+  tag: sha-ddae52dba3e3-50747348396-1
   pullPolicy: IfNotPresent
 
 secretName: tomcat-runtime
