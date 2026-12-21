@@ -14,8 +14,12 @@ resource "google_compute_router_nat" "production" {
   source_subnetwork_ip_ranges_to_nat = "LIST_OF_SUBNETWORKS"
 
   subnetwork {
-    name = google_compute_subnetwork.application.id
+    name                    = google_compute_subnetwork.application.id
+    source_ip_ranges_to_nat = ["ALL_IP_RANGES"]
+  }
 
+  subnetwork {
+    name                    = google_compute_subnetwork.gke.self_link
     source_ip_ranges_to_nat = ["ALL_IP_RANGES"]
   }
 
