@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: tomcat
+  namespace: argocd
+spec:
+  description: Tomcat application GitOps project
+
+  sourceRepos:
+    - https://github.com/likhitsakhare/enterprise-tomcat-devops.git
+
+  destinations:
+    - namespace: tomcat
+      server: https://kubernetes.default.svc
+
+  clusterResourceWhitelist: []
+
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+    - group: policy
+      kind: PodDisruptionBudget
