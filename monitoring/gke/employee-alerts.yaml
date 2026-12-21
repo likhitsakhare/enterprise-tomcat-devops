@@ -1,0 +1,70 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: employee-alerts
+  namespace: monitoring
+  labels:
+    release: gke-monitoring
+spec:
+  groups:
+    - name: employee.application.rules
+      rules:
+        - alert: EmployeeMetricsUnavailable
+          expr: |
+            (sum(up{namespace="tomcat",service="employee"}) or vector(0)) < 2
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Fewer than two Employee metrics targets are available"
+
+        - alert: EmployeeReplicaUnavailable
+          expr: |
+            max by (namespace,deployment) (kube_deployment_status_replicas_available{namespace="tomcat",deployment="employee"})
+            <
+            max by (namespace,deployment) (kube_deployment_spec_replicas{namespace="tomcat",deployment="employee"})
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Employee Deployment has insufficient available replicas"
+
+        - alert: EmployeeHighHeapUsage
+          expr: |
+            100 *
+            sum by (pod) (jvm_memory_used_bytes{namespace="tomcat",service="employee",area="heap"})
+            /
+            clamp_min(sum by (pod) (jvm_memory_max_bytes{namespace="tomcat",service="employee",area="heap"}), 1)
+            > 85
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "JVM heap usage is above 85% on {{ $labels.pod }}"
+
+        - alert: EmployeeThreadDeadlock
+          expr: |
+            jvm_threads_deadlocked{namespace="tomcat",service="employee"} > 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "JVM thread deadlock detected on {{ $labels.pod }}"
+
+        - alert: EmployeeHighErrorRate
+          expr: |
+            (
+              100 * sum(rate(catalina_globalrequestprocessor_errorcount{namespace="tomcat",service="employee"}[5m]))
+              /
+              clamp_min(sum(rate(catalina_globalrequestprocessor_requestcount{namespace="tomcat",service="employee"}[5m])), 0.000001)
+              > 5
+            )
+            and
+            (
+              sum(rate(catalina_globalrequestprocessor_requestcount{namespace="tomcat",service="employee"}[5m])) > 0.1
+            )
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Employee Tomcat error rate exceeds 5%"
