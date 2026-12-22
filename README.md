@@ -45,6 +45,8 @@ An Employee Management System developed using Java, JSP, Apache Tomcat and MySQL
 | Security Scanning | Trivy |
 | Authentication | Workload Identity Federation, IAM, IAP |
 | Secret Management | Google Secret Manager, Kubernetes Secrets |
+| DNS Management | Google Cloud DNS |
+| API Management | Google Cloud API Gateway, OpenAPI |
 
 ## Architecture
 
@@ -237,6 +239,24 @@ Active alerts are forwarded to Alertmanager.
 
 A central Grafana instance provides visibility across both monitoring environments through separate Prometheus data sources.
 
+## DNS and API Management
+
+### Cloud DNS
+
+- Private DNS zone associated with the application VPC.
+- Internal hostname resolution for Cloud SQL.
+- Terraform-managed DNS records.
+- Separation of internal name resolution from public application access.
+
+### API Gateway
+
+- OpenAPI-based API configuration.
+- Versioned API configurations.
+- Google-managed HTTPS API endpoint.
+- Integration with the existing Application Load Balancer.
+- Application liveness API routing.
+- API request monitoring and logging through Google Cloud.
+
 ## Security Design
 
 - Private networking and private database connectivity
@@ -263,6 +283,7 @@ enterprise-tomcat-devops/
 ├── scripts/             # Infrastructure and build automation
 ├── src/                 # Java application source code
 ├── terraform/           # Google Cloud infrastructure
+├── api-gateway/         # OpenAPI configuration
 ├── Dockerfile
 ├── pom.xml
 └── README.md
