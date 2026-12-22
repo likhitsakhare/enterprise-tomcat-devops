@@ -1,0 +1,29 @@
+swagger: '2.0'
+
+info:
+  title: tomcat-health-api
+  description: Enterprise Tomcat Application Health API
+  version: '1.0.0'
+
+schemes:
+  - https
+
+produces:
+  - application/json
+
+paths:
+  /health:
+    get:
+      summary: Check Tomcat application liveness
+      operationId: getApplicationHealth
+
+      x-google-backend:
+        address: "__BACKEND_URL__"
+        path_translation: CONSTANT_ADDRESS
+        disable_auth: true
+
+      responses:
+        '200':
+          description: Application is running
+        '503':
+          description: Application is unavailable
